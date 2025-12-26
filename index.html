@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pico+htmx Board</title>
+    <!-- Pico.css v2 -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script>htmx.config.withCredentials = true;</script>
+    <style>
+        .hidden { display: none !important; }
+        
+        /* 投稿カード: ドロップダウンが隠れないように */
+        article.post-card { position: relative; overflow: visible !important; }
+        
+        /* htmxアニメーション */
+        .htmx-swapping { opacity: 0; transition: opacity 0.3s ease-out; }
+        
+        /* ユーティリティ: タイトル強調 */
+        .brand-title {
+            font-size: 2.5rem;
+            font-weight: 800;
+            letter-spacing: 0.05rem;
+        }
+    </style>
+</head>
+
+<body hx-on:logout-success="location.reload()">
+
+    <main class="container">
+        <!-- ナビゲーションバー -->
+        <nav style="margin-bottom: 2rem;">
+            <ul>
+                <!-- タイトルを強調表示 -->
+                <li><strong class="brand-title">htmx Board</strong></li>
+            </ul>
+            <ul>
+                <!-- ログアウトボタン: 初期は非表示 -->
+                <li>
+                    <button id="logout-btn" 
+                            class="outline secondary hidden"
+                            hx-post="https://rkrjkfwweopfrivafjxs.supabase.co/functions/v1/auth-api/logout"
+                            hx-swap="none"
+                            style="font-size: 0.8rem; padding: 0.4rem 0.8rem;">
+                        ログアウト
+                    </button>
+                </li>
+            </ul>
+        </nav>
+
+        <!-- メインコンテナ -->
+        <div id="app-container"
+             hx-get="https://rkrjkfwweopfrivafjxs.supabase.co/functions/v1/board-api/list"
+             hx-trigger="load, login-success from:body"
+             hx-swap="innerHTML"
+             hx-on::after-request="handleAuthStatus(event)">
+
+            <!-- ログインフォーム (初期非表示) -->
+            <article id="login-form" class="hidden">
+                <header><strong>ログイン</strong></header>
+                <form hx-post="https://rkrjkfwweopfrivafjxs.supabase.co/functions/v1/auth-api/login"
+                      hx-swap="none">
+                    <label>
+                        User ID
+                        <input type="text" name="userid" required>
+                    </label>
+                    <label>
+                        Password
+                        <input type="password" name="password" required>
+                    </label>
+                    
+                    <button type="submit">ログイン</button>
+                    <small id="login-msg" style="color: var(--pico-del-color);"></small>
+                </form>
+                <div hx-on::after-request="if(!event.detail.successful) document.getElementById('login-msg').innerText = 'IDまたはパスワードが違います'"></div>
+            </article>
+
+        </div>
+    </main>
+
+    <script>
+        function handleAuthStatus(event) {
+            // app-container へのリクエスト以外は無視
+            if (event.detail.elt.id !== 'app-container') return;
+
+            const xhr = event.detail.xhr;
+            const loginForm = document.getElementById('login-form');
+            const logoutBtn = document.getElementById('logout-btn');
+
+            // 204 No Content = 未ログイン
+            if (xhr.status === 204) {
+                if (loginForm) loginForm.classList.remove('hidden');
+                if (logoutBtn) logoutBtn.classList.add('hidden');
+            } 
+            // 200 OK または 304 Not Modified (キャッシュ) = ログイン済
+            else if (xhr.status === 200 || xhr.status === 304) {
+                if (logoutBtn) logoutBtn.classList.remove('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
